@@ -1,0 +1,8 @@
+services:
+  arena:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      Arena__Mode: readonly
+      ConnectionStrings__Sqlite: Data Source=/tmp/arenax.db

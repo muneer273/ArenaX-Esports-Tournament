@@ -1,0 +1,41 @@
+name: ArenaX CI
+on:
+  push:
+  pull_request:
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: dotnet test ArenaX.sln --configuration Release
+      - working-directory: client
+        run: npm ci
+      - working-directory: client
+        run: npm run build
+      - working-directory: client
+        run: npx playwright install --with-deps chromium
+      - name: API and browser integration
+        shell: bash
+        run: |
+          mkdir -p server/wwwroot
+          cp -r client/dist/. server/wwwroot/
+          export ASPNETCORE_ENVIRONMENT=Development
+          export Arena__Mode=local
+          export ConnectionStrings__Sqlite="Data Source=${RUNNER_TEMP}/arenax-ci.db"
+          dotnet run --project server --configuration Release --no-build --no-launch-profile --urls http://127.0.0.1:5092 > api.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true; cat api.log' EXIT
+          for i in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:5092/api/health; then break; fi
+            sleep 1
+          done
+          (cd client && node ui-smoke.mjs)
+          node tests/api-smoke.mjs

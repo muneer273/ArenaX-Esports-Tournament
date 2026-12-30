@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/wwwroot
+**/*.db*
+**/*.tsbuildinfo
+.env*
+docs
+tests

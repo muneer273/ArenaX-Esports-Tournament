@@ -1,0 +1,45 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+const base=process.env.BASE_URL||'http://127.0.0.1:5092';
+const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:['--no-sandbox']});
+try{
+const page=await browser.newPage({viewport:{width:1440,height:1050},deviceScaleFactor:1});
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.goto(base);
+await page.getByText('Nordic Championship',{exact:true}).first().waitFor();
+await page.screenshot({path:'../docs/dashboard.png',fullPage:true});
+const previewMobile=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});await previewMobile.goto(base);await previewMobile.getByText('Nordic Championship',{exact:true}).first().waitFor();await previewMobile.screenshot({path:'../docs/mobile.png',fullPage:true});await previewMobile.close();
+await page.getByRole('button',{name:'View bracket'}).click();
+await page.getByText('Tournament bracket',{exact:true}).waitFor();
+await page.screenshot({path:'../docs/bracket.png',fullPage:true});
+await page.getByRole('button',{name:'Sign in',exact:true}).last().click();
+await page.getByRole('button',{name:'Admin demo'}).click();
+await page.getByRole('button',{name:'New tournament'}).waitFor();
+await page.getByRole('button',{name:'Administration',exact:true}).click();
+await page.screenshot({path:'../docs/admin.png',fullPage:true});
+await page.getByRole('button',{name:'New tournament'}).first().click();
+await page.getByLabel('Tournament name').fill('UI Clash');
+await page.getByLabel('Game',{exact:true}).fill('Tactical Arena');
+await page.getByLabel('Start date/time').fill(new Date(Date.now()+86400000).toISOString().slice(0,16));
+await page.getByRole('button',{name:'Create tournament',exact:true}).click();
+await page.getByText('Tournament created.',{exact:true}).waitFor();
+await page.getByRole('button',{name:'Tournaments',exact:true}).click();
+await page.getByPlaceholder('Search tournaments...').fill('UI Clash');
+await page.getByText('UI Clash',{exact:true}).waitFor();
+await page.getByRole('button',{name:'Teams',exact:true}).click();
+await page.getByPlaceholder('Search teams or players...').fill('Neon');
+await page.getByRole('button',{name:'View roster'}).click();
+await page.getByRole('dialog').getByText('Echo',{exact:true}).waitFor();
+await page.getByRole('button',{name:'Close dialog'}).click();
+await page.getByRole('button',{name:'Rankings',exact:true}).click();
+await page.getByRole('table').waitFor();
+assert.deepEqual(errors,[]);
+const mobile=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+await mobile.goto(base);await mobile.getByText('Nordic Championship',{exact:true}).first().waitFor();
+
+assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile horizontal overflow');
+await mobile.getByRole('button',{name:'Open menu'}).click();
+await mobile.getByRole('button',{name:'Teams',exact:true}).click();
+await mobile.getByText('Neon Wolves',{exact:true}).waitFor();
+console.log('PASS: desktop dashboard, bracket, login, admin tournament creation, search, roster, rankings, mobile layout and navigation.');
+}finally{await browser.close()}
